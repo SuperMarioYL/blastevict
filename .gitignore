@@ -30,3 +30,4 @@ BUILD_SETUP_NEXT_STEPS.md
 # Local config
 .claude/
 CLAUDE.md
+_build_ctx.json
