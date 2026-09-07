@@ -1,0 +1,44 @@
+{
+  "product": "blastevict",
+  "version": "0.1.0",
+  "recorded_at": "2026-09-08",
+  "input": {
+    "file": "examples/sample_session.jsonl",
+    "description": "A 12-event Claude Code session: Read + Grep, then Read a verbose test file, a Bash pytest run, an Edit fix, and a Bash re-run. toolu_4 (pytest dump) is large and propagates 3 turns; toolu_3 (test file) propagates 4 turns.",
+    "event_count": 12,
+    "tool_output_count": 6
+  },
+  "commands": [
+    "blastevict analyze examples/sample_session.jsonl",
+    "blastevict analyze examples/sample_session.jsonl --json"
+  ],
+  "limitations": [
+    "Token counts use a ~4 chars/token heuristic estimate, not a frontier tokenizer.",
+    "Replay was not run (no ANTHROPIC_API_KEY). Verdicts are pending, not replay-proven. Set ANTHROPIC_API_KEY to replay-prove the top-K candidates.",
+    "v0.1 supports Claude Code session JSONL only; Cursor/Aider adapters are post-v0.1.",
+    "Read-only post-mortem analysis; does not auto-apply evictions to a running session."
+  ],
+  "report": {
+    "source": "examples/sample_session.jsonl",
+    "event_count": 12,
+    "tool_output_count": 6,
+    "replay_ran": false,
+    "config": {
+      "n_samples": 3,
+      "top_k": 5,
+      "safe_threshold": 0.67,
+      "load_threshold": 0.34,
+      "variance_threshold": 0.15
+    },
+    "determinism_note": "replay not run (ANTHROPIC_API_KEY not set): footprints are exact; verdicts are pending, not replay-proven.",
+    "cumulative_footprint": 1511,
+    "rows": [
+      { "rank": 1, "tool": "Bash", "origin_turn": 6, "propagation_depth": 3, "per_turn_tokens": 224, "token_footprint": 672, "verdict": "pending" },
+      { "rank": 2, "tool": "Read", "origin_turn": 4, "propagation_depth": 4, "per_turn_tokens": 89, "token_footprint": 356, "verdict": "pending" },
+      { "rank": 3, "tool": "Read", "origin_turn": 2, "propagation_depth": 5, "per_turn_tokens": 49, "token_footprint": 245, "verdict": "pending" },
+      { "rank": 4, "tool": "Grep", "origin_turn": 2, "propagation_depth": 5, "per_turn_tokens": 33, "token_footprint": 165, "verdict": "pending" },
+      { "rank": 5, "tool": "Bash", "origin_turn": 10, "propagation_depth": 1, "per_turn_tokens": 39, "token_footprint": 39, "verdict": "pending" },
+      { "rank": 6, "tool": "Edit", "origin_turn": 8, "propagation_depth": 2, "per_turn_tokens": 17, "token_footprint": 34, "verdict": "pending" }
+    ]
+  }
+}

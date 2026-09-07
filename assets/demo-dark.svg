@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="430" viewBox="0 0 880 430" role="img" aria-label="blastevict analyze report" data-palette="a5e656-6ce76a-f0f6ac-5fdd322cc535"><style>text{font-family:'Space Grotesk','PingFang SC',system-ui,-apple-system,sans-serif;text-rendering:geometricPrecision}.glow{filter:url(#glow)}@media (prefers-reduced-motion:reduce){animate,animateTransform{display:none}}</style><defs><filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><rect width="880" height="430" fill="#080c0d"/>
+<rect x="20" y="20" width="840" height="390" rx="12" fill="#0f1713" stroke="#2b3c1d"/>
+<text x="40" y="52" font-size="14" font-weight="700" fill="#a5e656">blastevict v0.1.0</text><text x="40" y="72" font-size="11" fill="#a5b9a8">examples/sample_session.jsonl · 12 events · 6 tool outputs</text>
+<line x1="40" y1="118" x2="820" y2="118" stroke="#2b3c1d"/>
+<text x="40" y="112" font-size="11" font-weight="600" fill="#a5b9a8">#</text>
+<text x="80" y="112" font-size="11" font-weight="600" fill="#a5b9a8">tool</text>
+<text x="150" y="112" font-size="11" font-weight="600" fill="#a5b9a8">origin</text>
+<text x="220" y="112" font-size="11" font-weight="600" fill="#a5b9a8">depth</text>
+<text x="280" y="112" font-size="11" font-weight="600" fill="#a5b9a8">tok/turn</text>
+<text x="360" y="112" font-size="11" font-weight="600" fill="#a5b9a8">footprint</text>
+<text x="450" y="112" font-size="11" font-weight="600" fill="#a5b9a8">verdict</text>
+<text x="40" y="134" font-size="11" fill="#fcfdee">1</text>
+<text x="80" y="134" font-size="11" fill="#fcfdee">Bash</text>
+<text x="150" y="134" font-size="11" fill="#fcfdee">6</text>
+<text x="220" y="134" font-size="11" fill="#fcfdee">3</text>
+<text x="280" y="134" font-size="11" fill="#fcfdee">224</text>
+<text x="360" y="134" font-size="11" fill="#a5e656">672</text>
+<text x="450" y="134" font-size="11" fill="#a5b9a8">pending</text>
+<text x="40" y="154" font-size="11" fill="#fcfdee">2</text>
+<text x="80" y="154" font-size="11" fill="#fcfdee">Read</text>
+<text x="150" y="154" font-size="11" fill="#fcfdee">4</text>
+<text x="220" y="154" font-size="11" fill="#fcfdee">4</text>
+<text x="280" y="154" font-size="11" fill="#fcfdee">89</text>
+<text x="360" y="154" font-size="11" fill="#a5e656">356</text>
+<text x="450" y="154" font-size="11" fill="#a5b9a8">pending</text>
+<text x="40" y="174" font-size="11" fill="#fcfdee">3</text>
+<text x="80" y="174" font-size="11" fill="#fcfdee">Read</text>
+<text x="150" y="174" font-size="11" fill="#fcfdee">2</text>
+<text x="220" y="174" font-size="11" fill="#fcfdee">5</text>
+<text x="280" y="174" font-size="11" fill="#fcfdee">49</text>
+<text x="360" y="174" font-size="11" fill="#a5e656">245</text>
+<text x="450" y="174" font-size="11" fill="#a5b9a8">pending</text>
+<text x="40" y="194" font-size="11" fill="#fcfdee">4</text>
+<text x="80" y="194" font-size="11" fill="#fcfdee">Grep</text>
+<text x="150" y="194" font-size="11" fill="#fcfdee">2</text>
+<text x="220" y="194" font-size="11" fill="#fcfdee">5</text>
+<text x="280" y="194" font-size="11" fill="#fcfdee">33</text>
+<text x="360" y="194" font-size="11" fill="#a5e656">165</text>
+<text x="450" y="194" font-size="11" fill="#a5b9a8">pending</text>
+<text x="40" y="214" font-size="11" fill="#fcfdee">5</text>
+<text x="80" y="214" font-size="11" fill="#fcfdee">Bash</text>
+<text x="150" y="214" font-size="11" fill="#fcfdee">10</text>
+<text x="220" y="214" font-size="11" fill="#fcfdee">1</text>
+<text x="280" y="214" font-size="11" fill="#fcfdee">39</text>
+<text x="360" y="214" font-size="11" fill="#fcfdee">39</text>
+<text x="450" y="214" font-size="11" fill="#a5b9a8">pending</text>
+<text x="40" y="234" font-size="11" fill="#fcfdee">6</text>
+<text x="80" y="234" font-size="11" fill="#fcfdee">Edit</text>
+<text x="150" y="234" font-size="11" fill="#fcfdee">8</text>
+<text x="220" y="234" font-size="11" fill="#fcfdee">2</text>
+<text x="280" y="234" font-size="11" fill="#fcfdee">17</text>
+<text x="360" y="234" font-size="11" fill="#fcfdee">34</text>
+<text x="450" y="234" font-size="11" fill="#a5b9a8">pending</text>
+<text x="40" y="268" font-size="11" fill="#fcfdee">Cumulative footprint: <tspan fill="#a5e656" font-weight="700">1511</tspan> token-turns across 6 outputs.</text><text x="40" y="288" font-size="10" fill="#a5b9a8">replay not run (ANTHROPIC_API_KEY not set): verdicts pending, not replay-proven.</text>
+</svg>

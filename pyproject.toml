@@ -1,0 +1,48 @@
+[project]
+name = "blastevict"
+version = "0.1.0"
+description = "Blast-radius-proven eviction for coding-agent context."
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "SuperMarioYL" }]
+requires-python = ">=3.12"
+dependencies = [
+    "anthropic>=0.40.0",
+    "typer>=0.12.0",
+    "rich>=13.7.0",
+    "pydantic>=2.7.0",
+]
+classifiers = [
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Topic :: Software Development :: Libraries",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+blastevict = "blastevict.cli:app"
+
+[project.urls]
+Homepage = "https://github.com/SuperMarioYL/blastevict"
+Repository = "https://github.com/SuperMarioYL/blastevict"
+Issues = "https://github.com/SuperMarioYL/blastevict/issues"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/blastevict"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-q"
+
+[tool.uv]
+package = true

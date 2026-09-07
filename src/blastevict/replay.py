@@ -1,0 +1,303 @@
+"""Replay-proven eviction verdicts.
+
+For each eviction candidate, blastevict re-runs the assistant's next decision
+with that tool output removed from context (temperature=0, N samples) and
+compares the resulting action distribution to the original. A tool output is
+*safe-to-evict* only when the replayed actions still match the original under
+ablation; *load-bearing* when removing it diverges the decision; *uncertain*
+when the samples themselves disagree — because even temperature=0 has residual
+non-determinism on frontier models, high cross-sample variance never produces a
+false SAFE-TO-EVICT.
+
+Eviction removes the tool_use + tool_result pair together: the Anthropic
+messages API requires every tool_use to be followed by a tool_result, so the
+candidate's call and its output are ablated as a unit (leave-one-out replay).
+"""
+
+from __future__ import annotations
+
+import os
+import statistics
+from dataclasses import dataclass, field
+from typing import Any, Protocol
+
+from .ingest import Session
+from .trace import ToolOutputFootprint
+
+# Verdict thresholds — stated explicitly so the report can show the basis.
+SAFE_THRESHOLD = 0.67  # mean Jaccard >= this  -> safe-to-evict
+LOAD_THRESHOLD = 0.34  # mean Jaccard <= this  -> load-bearing
+VARIANCE_THRESHOLD = 0.15  # stdev of per-sample overlap > this -> uncertain
+
+VERDICTS = ("safe-to-evict", "load-bearing", "uncertain")
+
+
+@dataclass
+class EvictionVerdict:
+    """One replay-proven verdict for one persisted tool output."""
+
+    tool_call_id: str
+    tool_name: str
+    footprint: ToolOutputFootprint
+    replay_samples: int
+    action_overlap: float
+    cross_sample_std: float
+    verdict: str  # one of VERDICTS, or "pending" / "not-replayed"
+    determinism_note: str
+    replayed: bool = False
+
+    def as_dict(self) -> dict:
+        return {
+            "tool_call_id": self.tool_call_id,
+            "tool_name": self.tool_name,
+            "footprint": self.footprint.as_dict(),
+            "replay_samples": self.replay_samples,
+            "action_overlap": round(self.action_overlap, 3),
+            "cross_sample_std": round(self.cross_sample_std, 3),
+            "verdict": self.verdict,
+            "determinism_note": self.determinism_note,
+            "replayed": self.replayed,
+        }
+
+
+@dataclass
+class ReplayConfig:
+    n_samples: int = 3
+    top_k: int = 5
+    safe_threshold: float = SAFE_THRESHOLD
+    load_threshold: float = LOAD_THRESHOLD
+    variance_threshold: float = VARIANCE_THRESHOLD
+    model: str = ""  # override; empty -> infer from session
+    max_output_tokens: int = 1024
+
+
+class ReplayBackend(Protocol):
+    """Produces N action-distribution samples for one ablation."""
+
+    def sample_actions(
+        self,
+        messages: list[dict[str, Any]],
+        model: str,
+        n: int,
+        max_output_tokens: int,
+    ) -> list[set[str]]:
+        """Return ``n`` sets of tool names the model called under ablation."""
+
+    # Sentinel: backends that did NOT actually call a model.
+    is_live: bool
+
+
+def jaccard(a: set[str], b: set[str]) -> float:
+    """Jaccard similarity of two tool-name sets; both-empty = 1.0 (agreement)."""
+
+    if not a and not b:
+        return 1.0
+    union = a | b
+    if not union:
+        return 0.0
+    return len(a & b) / len(union)
+
+
+def original_actions(session: Session, after_turn: int) -> set[str]:
+    """Tool names the assistant actually called in the first turn after ``after_turn``."""
+
+    nxt = session.next_assistant_turn_after(after_turn)
+    if nxt is None:
+        return set()
+    return {
+        str(b.get("name", ""))
+        for b in nxt.content_blocks
+        if b.get("type") == "tool_use"
+    } - {""}
+
+
+def _ablation_messages(
+    session: Session, candidate_id: str, up_to_index: int
+) -> list[dict[str, Any]]:
+    """Rebuild API messages up to ``up_to_index`` minus the candidate's pair.
+
+    The candidate's ``tool_use`` (assistant side) and ``tool_result`` (user
+    side) are dropped together so the ablated transcript still satisfies the
+    messages API invariant that every tool_use has a matching tool_result.
+    Empty messages left behind by the removal are dropped.
+    """
+
+    messages: list[dict[str, Any]] = []
+    for event in session.events:
+        if event.index > up_to_index:
+            break
+        if event.role == "system":
+            continue
+        kept: list[dict[str, Any]] = []
+        for block in event.content_blocks:
+            btype = block.get("type")
+            if btype == "thinking":
+                continue  # API rejects input thinking blocks for many models
+            if btype == "tool_use" and block.get("id") == candidate_id:
+                continue
+            if btype == "tool_result" and block.get("tool_use_id") == candidate_id:
+                continue
+            kept.append(dict(block))
+        if not kept:
+            continue  # avoid empty-content API errors
+        messages.append({"role": event.role, "content": kept})
+    return messages
+
+
+def _decide(
+    per_sample: list[float],
+    cfg: ReplayConfig,
+) -> tuple[float, float, str]:
+    """Apply the variance-gated verdict rule."""
+
+    action_overlap = statistics.fmean(per_sample) if per_sample else 0.0
+    std = statistics.pstdev(per_sample) if len(per_sample) > 1 else 0.0
+    if std > cfg.variance_threshold:
+        verdict = "uncertain"
+    elif action_overlap >= cfg.safe_threshold:
+        verdict = "safe-to-evict"
+    elif action_overlap <= cfg.load_threshold:
+        verdict = "load-bearing"
+    else:
+        verdict = "uncertain"
+    return action_overlap, std, verdict
+
+
+def replay_candidate(
+    session: Session,
+    footprint: ToolOutputFootprint,
+    backend: ReplayBackend,
+    cfg: ReplayConfig,
+) -> EvictionVerdict:
+    """Replay one candidate and assign a replay-proven verdict."""
+
+    nxt = session.next_assistant_turn_after(footprint.origin_turn)
+    original = original_actions(session, footprint.origin_turn)
+    note_base = f"temp=0, N={cfg.n_samples}, action-distribution Jaccard"
+
+    if nxt is None:
+        # No downstream decision to diff against: nothing to break, so evicting
+        # cannot change a decision that never happened.
+        return EvictionVerdict(
+            tool_call_id=footprint.tool_call_id,
+            tool_name=footprint.tool_name,
+            footprint=footprint,
+            replay_samples=0,
+            action_overlap=1.0,
+            cross_sample_std=0.0,
+            verdict="safe-to-evict",
+            determinism_note="no downstream turn to diverge; eviction cannot change a future decision",
+            replayed=False,
+        )
+
+    model = cfg.model or _infer_model(session)
+    messages = _ablation_messages(session, footprint.tool_call_id, up_to_index=nxt.index - 1)
+    if not messages:
+        return EvictionVerdict(
+            tool_call_id=footprint.tool_call_id,
+            tool_name=footprint.tool_name,
+            footprint=footprint,
+            replay_samples=0,
+            action_overlap=0.0,
+            cross_sample_std=0.0,
+            verdict="uncertain",
+            determinism_note="ablated transcript is empty; cannot replay",
+            replayed=False,
+        )
+
+    samples = backend.sample_actions(
+        messages, model, cfg.n_samples, cfg.max_output_tokens
+    )
+    per_sample = [jaccard(original, s) for s in samples]
+    overlap, std, verdict = _decide(per_sample, cfg)
+    return EvictionVerdict(
+        tool_call_id=footprint.tool_call_id,
+        tool_name=footprint.tool_name,
+        footprint=footprint,
+        replay_samples=len(samples),
+        action_overlap=overlap,
+        cross_sample_std=std,
+        verdict=verdict,
+        determinism_note=f"{note_base}; variance gate>{cfg.variance_threshold} (std>{cfg.variance_threshold} => uncertain)",
+        replayed=getattr(backend, "is_live", False),
+    )
+
+
+def _infer_model(session: Session) -> str:
+    for e in session.events:
+        if e.role == "assistant" and e.model:
+            return e.model
+    return "claude-3-5-sonnet-20241022"
+
+
+class AnthropicBackend:
+    """Live replay backend that calls the Anthropic messages API."""
+
+    is_live = True
+
+    def __init__(self, api_key: str | None = None, client: Any = None) -> None:
+        # Lazy import so the package imports without anthropic installed.
+        if client is not None:
+            self._client = client
+            return
+        if api_key is None:
+            api_key = os.environ.get("ANTHROPIC_API_KEY", "")
+        if not api_key:
+            raise RuntimeError(
+                "ANTHROPIC_API_KEY is required for replay; set it or run without --replay"
+            )
+        import anthropic  # type: ignore
+
+        self._client = anthropic.Anthropic(api_key=api_key)
+
+    def sample_actions(
+        self,
+        messages: list[dict[str, Any]],
+        model: str,
+        n: int,
+        max_output_tokens: int,
+    ) -> list[set[str]]:
+        out: list[set[str]] = []
+        for _ in range(n):
+            resp = self._client.messages.create(
+                model=model,
+                messages=messages,
+                max_tokens=max_output_tokens,
+                temperature=0,
+            )
+            out.append(_extract_tool_names(resp))
+        return out
+
+
+def _extract_tool_names(resp: Any) -> set[str]:
+    names: set[str] = set()
+    content = getattr(resp, "content", None)
+    if content is None and isinstance(resp, dict):
+        content = resp.get("content", [])
+    if content is None:
+        return names
+    for block in content:
+        if isinstance(block, dict):
+            if block.get("type") == "tool_use" and block.get("name"):
+                names.add(str(block["name"]))
+        elif getattr(block, "type", None) == "tool_use":
+            name = getattr(block, "name", None)
+            if name:
+                names.add(str(name))
+    return names
+
+
+def pending_verdict(footprint: ToolOutputFootprint, reason: str) -> EvictionVerdict:
+    """A non-replayed verdict (replay skipped) — never claims safety."""
+
+    return EvictionVerdict(
+        tool_call_id=footprint.tool_call_id,
+        tool_name=footprint.tool_name,
+        footprint=footprint,
+        replay_samples=0,
+        action_overlap=0.0,
+        cross_sample_std=0.0,
+        verdict="pending",
+        determinism_note=reason,
+        replayed=False,
+    )

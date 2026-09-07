@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="420" viewBox="0 0 960 420" role="img" aria-label="blastevict architecture: ingest to trace to replay to report" data-palette="a5e656-6ce76a-f0f6ac-5fdd322cc535"><style>text{font-family:'Space Grotesk','PingFang SC',system-ui,-apple-system,sans-serif;text-rendering:geometricPrecision}.glow{filter:url(#glow)}@media (prefers-reduced-motion:reduce){animate,animateTransform{display:none}}</style><defs><filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><rect width="960" height="420" fill="#fcfef9"/>
+<rect x="60.0" y="60" width="220" height="54" rx="10" fill="#fbfef7" stroke="#e4f7cb" stroke-width="1"/>
+<text x="74.0" y="84" font-size="15" font-weight="600" fill="#1e2a1c">ingest</text>
+<text x="74.0" y="102" font-size="11" fill="#64796a">JSONL → turns + toolcalls</text>
+<path d="M280.0 87 C 273.3333333333333 87, 156.66666666666663 157, 266.66666666666663 157" fill="none" stroke="#5b7f30" stroke-width="1.5" opacity="0.6"/><circle r="3" fill="#5b7f30" class="glow"><animateMotion dur="3s" repeatCount="indefinite" path="M280.0 87 C 273.3333333333333 87, 156.66666666666663 157, 266.66666666666663 157"/></circle>
+<rect x="266.66666666666663" y="130" width="220" height="54" rx="10" fill="#fbfef7" stroke="#e4f7cb" stroke-width="1"/>
+<text x="280.66666666666663" y="154" font-size="15" font-weight="600" fill="#1e2a1c">trace</text>
+<text x="280.66666666666663" y="172" font-size="11" fill="#64796a">blast-radius footprint</text>
+<path d="M486.66666666666663 157 C 479.99999999999994 157, 363.3333333333333 227, 473.3333333333333 227" fill="none" stroke="#5b7f30" stroke-width="1.5" opacity="0.6"/><circle r="3" fill="#5b7f30" class="glow"><animateMotion dur="3s" repeatCount="indefinite" path="M486.66666666666663 157 C 479.99999999999994 157, 363.3333333333333 227, 473.3333333333333 227"/></circle>
+<rect x="473.3333333333333" y="200" width="220" height="54" rx="10" fill="#fbfef7" stroke="#e4f7cb" stroke-width="1"/>
+<text x="487.3333333333333" y="224" font-size="15" font-weight="600" fill="#1e2a1c">replay</text>
+<text x="487.3333333333333" y="242" font-size="11" fill="#64796a">ablation · temp=0 · N=3</text>
+<path d="M693.3333333333333 227 C 686.6666666666666 227, 570.0 297, 680.0 297" fill="none" stroke="#5b7f30" stroke-width="1.5" opacity="0.6"/><circle r="3" fill="#5b7f30" class="glow"><animateMotion dur="3s" repeatCount="indefinite" path="M693.3333333333333 227 C 686.6666666666666 227, 570.0 297, 680.0 297"/></circle>
+<rect x="680.0" y="270" width="220" height="54" rx="10" fill="#fbfef7" stroke="#e4f7cb" stroke-width="1"/>
+<text x="694.0" y="294" font-size="15" font-weight="600" fill="#1e2a1c">report</text>
+<text x="694.0" y="312" font-size="11" fill="#64796a">ranked verdicts</text>
+<text x="480" y="396" text-anchor="middle" font-size="12" fill="#64796a">one process · single Python package · read-only post-mortem</text>
+</svg>
