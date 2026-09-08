@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="360" viewBox="0 0 960 360" role="img" aria-label="blastevict capabilities: Claude Code JSONL in, replay verdicts out" data-palette="a5e656-6ce76a-f0f6ac-5fdd322cc535"><style>text{font-family:'Space Grotesk','PingFang SC',system-ui,-apple-system,sans-serif;text-rendering:geometricPrecision}.glow{filter:url(#glow)}@media (prefers-reduced-motion:reduce){animate,animateTransform{display:none}}</style><defs><filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><rect width="960" height="360" fill="#080c0d"/>
+<circle cx="480" cy="180" r="40" fill="#101717" stroke="#a5e656" stroke-width="1.5"/><text x="480" y="184" text-anchor="middle" font-size="14" font-weight="700" fill="#fcfdee">blastevict</text>
+<line x1="480" y1="180" x2="480.0" y2="50.0" stroke="#2b3c1d" stroke-width="1" opacity="0.7"/>
+<circle r="3" fill="#a5e656" class="glow"><animateMotion dur="5s" repeatCount="indefinite" path="M480 180 L480.0 50.0"/></circle>
+<rect x="405.0" y="28.0" width="150" height="44" rx="10" fill="#101717" stroke="#2b3c1d"/><text x="480.0" y="48.0" text-anchor="middle" font-size="11" fill="#fcfdee">Claude Code</text><text x="480.0" y="63.0" text-anchor="middle" font-size="11" fill="#a5b9a8">session JSONL</text>
+<line x1="480" y1="180" x2="610.0" y2="180.0" stroke="#2b3c1d" stroke-width="1" opacity="0.7"/>
+<circle r="3" fill="#a5e656" class="glow"><animateMotion dur="6s" repeatCount="indefinite" path="M480 180 L610.0 180.0"/></circle>
+<rect x="535.0" y="158.0" width="150" height="44" rx="10" fill="#101717" stroke="#2b3c1d"/><text x="610.0" y="178.0" text-anchor="middle" font-size="11" fill="#fcfdee">Anthropic API</text><text x="610.0" y="193.0" text-anchor="middle" font-size="11" fill="#a5b9a8">replay ablation</text>
+<line x1="480" y1="180" x2="480.0" y2="310.0" stroke="#2b3c1d" stroke-width="1" opacity="0.7"/>
+<circle r="3" fill="#a5e656" class="glow"><animateMotion dur="7s" repeatCount="indefinite" path="M480 180 L480.0 310.0"/></circle>
+<rect x="405.0" y="288.0" width="150" height="44" rx="10" fill="#101717" stroke="#2b3c1d"/><text x="480.0" y="308.0" text-anchor="middle" font-size="11" fill="#fcfdee">stdout / JSON</text><text x="480.0" y="323.0" text-anchor="middle" font-size="11" fill="#a5b9a8">ranked report</text>
+<line x1="480" y1="180" x2="350.0" y2="180.0" stroke="#2b3c1d" stroke-width="1" opacity="0.7"/>
+<circle r="3" fill="#a5e656" class="glow"><animateMotion dur="8s" repeatCount="indefinite" path="M480 180 L350.0 180.0"/></circle>
+<rect x="275.0" y="158.0" width="150" height="44" rx="10" fill="#101717" stroke="#2b3c1d"/><text x="350.0" y="178.0" text-anchor="middle" font-size="11" fill="#fcfdee">tool outputs</text><text x="350.0" y="193.0" text-anchor="middle" font-size="11" fill="#a5b9a8">+ footprints</text>
+</svg>

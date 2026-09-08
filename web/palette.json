@@ -1,0 +1,38 @@
+{
+  "mode": "auto",
+  "id": "a5e656-6ce76a-f0f6ac-5fdd322cc535",
+  "identity": "https://github.com/supermarioyl/blastevict",
+  "primary": "#a5e656",
+  "secondary": "#6ce76a",
+  "highlight": "#f0f6ac",
+  "dark": {
+    "bg": "#080c0d",
+    "panel": "#101717",
+    "code": "#0f1713",
+    "ink": "#fcfdee",
+    "muted": "#a5b9a8",
+    "line": "#2b3c1d",
+    "primary": "#a5e656",
+    "secondary": "#6ce76a",
+    "highlight": "#f0f6ac",
+    "accent": "#a5e656",
+    "buttonStart": "#5d8130",
+    "buttonEnd": "#3e853d",
+    "buttonText": "#ffffff"
+  },
+  "light": {
+    "bg": "#fcfef9",
+    "panel": "#fbfef7",
+    "code": "#f9fdf3",
+    "ink": "#1e2a1c",
+    "muted": "#64796a",
+    "line": "#e4f7cb",
+    "primary": "#5b7f30",
+    "secondary": "#3d833c",
+    "highlight": "#757754",
+    "accent": "#5b7f30",
+    "buttonStart": "#5d8130",
+    "buttonEnd": "#3e853d",
+    "buttonText": "#ffffff"
+  }
+}

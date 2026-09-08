@@ -1,0 +1,77 @@
+{
+  "schema": 1,
+  "name": "blastevict",
+  "github": "https://github.com/SuperMarioYL/blastevict",
+  "host": "blastevict.lei6393.com",
+  "lang": { "primary": "en", "toggle": true },
+  "accent": ["#a5e656"],
+  "hero": {
+    "eyebrow": { "zh": "为 agent 上下文做的爆破半径追踪", "en": "Blast-radius tracing for agent context" },
+    "headline": {
+      "zh": "当 agent 撞上下文上限\n回放证明哪条可以安全丢",
+      "en": "When your agent blows through context\nreplay-prove what's safe to drop"
+    },
+    "sub": {
+      "zh": "blastevict 追踪每条工具输出跨多少轮传播、累计吃掉多少 token，然后通过消融回放证明——删掉它不会改变 agent 的下一个决策。裁决即产品。",
+      "en": "blastevict traces how far each tool output's footprint propagated across turns, then replay-proves the cut is safe by re-running the agent under ablation. The verdict is the product."
+    },
+    "command": "blastevict analyze examples/sample_session.jsonl",
+    "cta": { "zh": "开始使用", "en": "Get started" },
+    "ctaGithub": { "zh": "在 GitHub 查看", "en": "View on GitHub" }
+  },
+  "advantages": [
+    {
+      "title": { "zh": "跨轮传播追踪", "en": "Cross-turn propagation tracing" },
+      "body": {
+        "zh": "不只看调用时花多少 token——追踪每条工具输出在后续每一轮里还留在上下文里、累计吃了多少。一条便宜的 grep 如果被引用五轮，比一条贵的只留一轮更贵。",
+        "en": "Not just call-time cost—traces how each tool output persisted across subsequent turns and its cumulative token footprint. A cheap grep referenced for 5 turns is more expensive than a costly call that vanishes in 1."
+      },
+      "chips": ["› per-turn token footprint", "› propagation depth tracking"]
+    },
+    {
+      "title": { "zh": "回放证明安全", "en": "Replay-proven safety" },
+      "body": {
+        "zh": "对足迹最大的候选，在 temperature=0 下取 N=3 次消融回放（删掉那条输出重跑 agent 下一决策），比较动作分布。分布一致 → SAFE；有差异 → KEEP；方差大 → UNCERTAIN。",
+        "en": "For the top-footprint candidates, re-runs the agent's next decision without that output (temperature=0, N=3 samples) and compares the action distribution to the original. Same → SAFE; diverges → KEEP; high variance → UNCERTAIN."
+      },
+      "chips": ["› temp=0 ablation replay", "› variance-gated verdicts"]
+    },
+    {
+      "title": { "zh": "观测到控制的新原语", "en": "Observability-to-control primitive" },
+      "body": {
+        "zh": "压缩是预防，编辑器是盲切，成本分析器只看调用时刻。blastevict 引入了一个新的流原语：把跨轮足迹观测连接到回放证明的驱逐裁决，让上下文编辑第一次有了安全保证。",
+        "en": "Compression is prevention, editors cut blindly, cost profilers measure call-time only. blastevict introduces a new flow primitive: connecting cross-turn footprint observation to replay-proven eviction verdicts, giving context editing its first safety guarantee."
+      },
+      "chips": ["› new flow primitive", "› observability-to-control"]
+    },
+    {
+      "title": { "zh": "单进程 · 只读 · 不碰运行中的会话", "en": "Single process · read-only · no live session mutation" },
+      "body": {
+        "zh": "纯 Python，单进程后验分析。读你的 Claude Code session JSONL，不联网、不常驻、不自动修改运行中的会话。裁决是给你看的，动不动手由你决定。",
+        "en": "Pure Python, single-process post-mortem analysis. Reads your Claude Code session JSONL—no network, no daemon, no auto-applying evictions to a running session. The verdict is for you to read; acting on it is your call."
+      },
+      "chips": ["› no daemon", "› read-only post-mortem"]
+    }
+  ],
+  "scene": {
+    "kind": "hub-nodes",
+    "nodes": ["Ingest", "Trace", "Replay", "Report"]
+  },
+  "cta": {
+    "headline": {
+      "zh": "把盲切变成证明过的安全驱逐",
+      "en": "Turn blind cuts into proven-safe evictions"
+    },
+    "sub": {
+      "zh": "开源、MIT、无付费墙。上下文安全裁决这一核心动作，永不设墙。",
+      "en": "Open source, MIT, no paywall. The core act of replay-proven eviction is never gated."
+    },
+    "button": { "zh": "在 GitHub 上开始", "en": "Get started on GitHub" }
+  },
+  "footer": {
+    "tag": {
+      "zh": "agent 上下文的爆破半径追踪与回放证明驱逐",
+      "en": "Blast-radius tracing and replay-proven eviction for agent context"
+    }
+  }
+}
