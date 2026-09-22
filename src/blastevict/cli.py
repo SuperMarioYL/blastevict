@@ -3,21 +3,22 @@
 from __future__ import annotations
 
 import os
-import sys
 
 import typer
 from rich.console import Console
 
-from .ingest import parse_session
+from . import __version__
+from .ingest import Session, parse_session
 from .replay import (
     AnthropicBackend,
     EvictionVerdict,
+    ReplayBackend,
     ReplayConfig,
     pending_verdict,
     replay_candidate,
 )
 from .report import build_report, render
-from .trace import build_footprints, rank_by_footprint
+from .trace import ToolOutputFootprint, build_footprints, rank_by_footprint
 
 app = typer.Typer(
     name="blastevict",
@@ -29,6 +30,58 @@ console = Console()
 err = Console(stderr=True)
 
 
+def replay_top_candidates(
+    session: Session,
+    ranked: list[ToolOutputFootprint],
+    top_k: int,
+    backend: ReplayBackend,
+    cfg: ReplayConfig,
+    n_samples: int,
+) -> dict[str, EvictionVerdict]:
+    """Replay the top-K candidates with per-candidate error isolation.
+
+    One failing replay (rate limit, API 400 on a hostile transcript) must not
+    cost the user the whole report: that candidate gets an uncertain verdict
+    with the failure reason recorded — never a safety claim — and the rest
+    still replay.
+    """
+
+    verdicts: dict[str, EvictionVerdict] = {}
+    with console.status(
+        f"[green]Replaying top candidates (temp=0, N={n_samples})..."
+    ):
+        for fp in ranked[:top_k]:
+            # BLE001 is deliberate: isolate ANY backend failure per candidate.
+            try:
+                verdicts[fp.tool_call_id] = replay_candidate(session, fp, backend, cfg)
+            except Exception as exc:  # noqa: BLE001
+                verdicts[fp.tool_call_id] = EvictionVerdict(
+                    tool_call_id=fp.tool_call_id,
+                    tool_name=fp.tool_name,
+                    footprint=fp,
+                    replay_samples=0,
+                    action_overlap=0.0,
+                    cross_sample_std=0.0,
+                    verdict="uncertain",
+                    determinism_note=(
+                        f"replay failed: {type(exc).__name__}: {exc}; "
+                        "no replay evidence — safety not proven"
+                    ),
+                    replayed=False,
+                )
+        for fp in ranked[top_k:]:
+            verdicts[fp.tool_call_id] = pending_verdict(
+                fp, "below top-K footprint threshold; not replayed"
+            )
+    return verdicts
+
+
+def _version_callback(value: bool) -> None:
+    if value:
+        console.print(f"blastevict {__version__}")
+        raise typer.Exit()
+
+
 @app.command()
 def analyze(
     session_path: str = typer.Argument(..., help="Path to a Claude Code session JSONL."),
@@ -36,8 +89,19 @@ def analyze(
     n_samples: int = typer.Option(3, "--n-samples", help="Replay samples per candidate (temp=0)."),
     no_replay: bool = typer.Option(False, "--no-replay", help="Skip replay; footprint report only."),
     json_output: bool = typer.Option(False, "--json", help="Emit machine-readable JSON."),
+    model: str = typer.Option(
+        "", "--model", help="Replay model override (default: inferred from the session)."
+    ),
 ) -> None:
     """Ingest a session, trace the blast radius, and replay-prove evictions."""
+
+    if n_samples < 2:
+        # With one sample pstdev is always 0.0: the variance gate is dead and a
+        # single sample would yield a definitive verdict — false confidence.
+        raise typer.BadParameter(
+            "--n-samples must be >= 2: the variance gate needs at least two "
+            "temp=0 samples to distinguish agreement from residual non-determinism."
+        )
 
     if not os.path.isfile(session_path):
         err.print(f"[red]Not a file:[/red] {session_path}")
@@ -49,34 +113,31 @@ def analyze(
         err.print("[yellow]No persisted tool outputs found in this session.[/yellow]")
         raise typer.Exit(code=0)
 
-    cfg = ReplayConfig(n_samples=n_samples, top_k=top_k)
+    cfg = ReplayConfig(n_samples=n_samples, top_k=top_k, model=model)
     can_replay = (not no_replay) and bool(os.environ.get("ANTHROPIC_API_KEY"))
-    verdicts: dict[str, EvictionVerdict] = {}
 
     ranked = rank_by_footprint(footprints)
-    top_ids = {f.tool_call_id for f in ranked[:top_k]}
+    backend = None
 
     if can_replay:
         try:
             backend = AnthropicBackend()
-        except RuntimeError as exc:
+        except Exception as exc:  # noqa: BLE001 — any init failure degrades to no-replay
             err.print(f"[yellow]Replay unavailable:[/yellow] {exc}")
             can_replay = False
 
     if can_replay:
-        with console.status("[green]Replaying top candidates (temp=0, N={n})...".format(n=n_samples)):
-            for fp in ranked[:top_k]:
-                verdicts[fp.tool_call_id] = replay_candidate(session, fp, backend, cfg)
-        for fp in ranked[top_k:]:
-            verdicts[fp.tool_call_id] = pending_verdict(
-                fp, "below top-K footprint threshold; not replayed"
-            )
+        assert backend is not None
+        verdicts = replay_top_candidates(
+            session, ranked, top_k, backend, cfg, n_samples
+        )
     else:
         reason = (
             "replay skipped (--no-replay)"
             if no_replay
             else "replay skipped (ANTHROPIC_API_KEY not set)"
         )
+        verdicts = {}
         for fp in footprints:
             verdicts[fp.tool_call_id] = pending_verdict(fp, reason)
 
@@ -95,7 +156,15 @@ def analyze(
 
 
 @app.callback()
-def main() -> None:
+def main(
+    version: bool = typer.Option(
+        False,
+        "--version",
+        callback=_version_callback,
+        is_eager=True,
+        help="Show the blastevict version and exit.",
+    ),
+) -> None:
     """blastevict — trace blast radius, replay-prove safe evictions."""
 
 

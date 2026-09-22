@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import os
 import statistics
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any, Protocol
 
 from .ingest import Session
@@ -119,10 +119,31 @@ def _ablation_messages(
     The candidate's ``tool_use`` (assistant side) and ``tool_result`` (user
     side) are dropped together so the ablated transcript still satisfies the
     messages API invariant that every tool_use has a matching tool_result.
-    Empty messages left behind by the removal are dropped.
+
+    Real transcripts can break that invariant on their own — an interrupted
+    session leaves a tool_use with no result anywhere, and a tool_result
+    whose originating call line was lost has no use — so both orphan kinds
+    are dropped as well. Filtering can also empty a message out (a
+    thinking-only assistant event, the candidate-pair removal), which would
+    leave two same-role messages adjacent; the messages API requires
+    alternating roles, so surviving same-role neighbours are merged and any
+    leading assistant messages are dropped.
     """
 
-    messages: list[dict[str, Any]] = []
+    # tool_use ids whose result will be present in the rebuilt transcript:
+    # any result block within range that is not the candidate's own.
+    answered: set[str] = set()
+    for event in session.events:
+        if event.index > up_to_index:
+            break
+        for block in event.content_blocks:
+            if (
+                block.get("type") == "tool_result"
+                and str(block.get("tool_use_id", "")) != candidate_id
+            ):
+                answered.add(str(block.get("tool_use_id", "")))
+
+    rebuilt: list[dict[str, Any]] = []
     for event in session.events:
         if event.index > up_to_index:
             break
@@ -133,15 +154,25 @@ def _ablation_messages(
             btype = block.get("type")
             if btype == "thinking":
                 continue  # API rejects input thinking blocks for many models
-            if btype == "tool_use" and block.get("id") == candidate_id:
-                continue
-            if btype == "tool_result" and block.get("tool_use_id") == candidate_id:
-                continue
+            if btype == "tool_use":
+                bid = str(block.get("id", ""))
+                if bid == candidate_id or bid not in answered:
+                    continue  # candidate's call, or an orphaned call with no result
+            if btype == "tool_result":
+                rid = str(block.get("tool_use_id", ""))
+                if rid == candidate_id or rid not in session.tool_uses:
+                    continue  # candidate's output, or a result with no call
             kept.append(dict(block))
         if not kept:
             continue  # avoid empty-content API errors
-        messages.append({"role": event.role, "content": kept})
-    return messages
+        if rebuilt and rebuilt[-1]["role"] == event.role:
+            rebuilt[-1]["content"].extend(dict(b) for b in kept)
+        else:
+            rebuilt.append({"role": event.role, "content": [dict(b) for b in kept]})
+    # The messages API requires the transcript to open with a user turn.
+    while rebuilt and rebuilt[0]["role"] != "user":
+        rebuilt.pop(0)
+    return rebuilt
 
 
 def _decide(
@@ -210,6 +241,11 @@ def replay_candidate(
     )
     per_sample = [jaccard(original, s) for s in samples]
     overlap, std, verdict = _decide(per_sample, cfg)
+    note = f"{note_base}; variance gate>{cfg.variance_threshold} (std>{cfg.variance_threshold} => uncertain)"
+    if len(samples) < 2:
+        # With a single sample pstdev is always 0.0, so the variance gate is
+        # inactive; a definitive verdict on one sample would be false confidence.
+        note += "; <2 samples returned: variance gate inactive, treat as provisional"
     return EvictionVerdict(
         tool_call_id=footprint.tool_call_id,
         tool_name=footprint.tool_name,
@@ -218,7 +254,7 @@ def replay_candidate(
         action_overlap=overlap,
         cross_sample_std=std,
         verdict=verdict,
-        determinism_note=f"{note_base}; variance gate>{cfg.variance_threshold} (std>{cfg.variance_threshold} => uncertain)",
+        determinism_note=note,
         replayed=getattr(backend, "is_live", False),
     )
 
