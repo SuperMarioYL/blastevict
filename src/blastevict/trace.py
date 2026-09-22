@@ -52,8 +52,12 @@ def build_footprints(session: Session) -> list[ToolOutputFootprint]:
     """
 
     outputs = tool_outputs(session)
-    # Index of the first compaction event at or after each turn; -1 if none.
-    compaction_indices = [e.index for e in session.events if e.is_compaction]
+    # Compaction boundaries: message-bearing events flagged is_compaction plus
+    # the standalone summary lines recorded by the ingester (real Claude Code
+    # writes those without a message dict). Sorted for deterministic matching.
+    compaction_indices = sorted(
+        {e.index for e in session.events if e.is_compaction} | set(session.compaction_turns)
+    )
     assistant_after = [e.index for e in session.events if e.role == "assistant"]
 
     footprints: list[ToolOutputFootprint] = []

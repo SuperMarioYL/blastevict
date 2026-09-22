@@ -18,22 +18,42 @@ output is an ordered list of events plus a registry of tool outputs keyed by
 from __future__ import annotations
 
 import json
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any
+
+
+def _is_cjk(ch: str) -> bool:
+    """True for characters tokenized at roughly one token each (CJK + fullwidth)."""
+
+    code = ord(ch)
+    return (
+        0x2E80 <= code <= 0x303F  # CJK radicals, Kangxi, CJK punctuation
+        or 0x3040 <= code <= 0x30FF  # Hiragana / Katakana
+        or 0x3400 <= code <= 0x4DBF  # CJK Extension A
+        or 0x4E00 <= code <= 0x9FFF  # CJK Unified Ideographs
+        or 0xAC00 <= code <= 0xD7AF  # Hangul syllables
+        or 0xF900 <= code <= 0xFAFF  # CJK Compatibility Ideographs
+        or 0xFF00 <= code <= 0xFFEF  # Fullwidth / halfwidth forms
+    )
 
 
 def estimate_tokens(text: str) -> int:
-    """Cheap, deterministic token estimate (~4 chars per token).
+    """Cheap, deterministic token estimate (~4 chars per token; CJK ~1 per char).
 
     This is deliberately a heuristic so the trace is reproducible without a
-    tokenizer dependency. It under-counts code-heavy output and over-counts
-    prose; the ranking it produces is stable, which is what the footprint needs.
+    tokenizer dependency. A flat ``len // 4`` undercounts CJK-heavy output by
+    ~4x (CJK characters cost roughly one token each, not a quarter), which
+    misranks the top-K replay candidates; CJK characters are therefore counted
+    at ~1 token each. The estimate stays exact and reproducible.
     """
 
     if not text:
         return 0
-    return max(1, len(text) // 4)
+    cjk = sum(1 for ch in text if _is_cjk(ch))
+    other = len(text) - cjk
+    return max(1, cjk + other // 4)
 
 
 @dataclass
@@ -70,12 +90,19 @@ class Event:
 
 @dataclass
 class Session:
-    """Parsed session: ordered events + tool-call/output registry."""
+    """Parsed session: ordered events + tool-call/output registry.
+
+    ``compaction_turns`` holds event-stream indices of compaction markers that
+    do not carry a message (real Claude Code writes standalone
+    ``{"type": "summary", ...}`` lines) plus every event flagged
+    ``is_compaction``; the trace truncates propagation at these boundaries.
+    """
 
     source: str
     events: list[Event] = field(default_factory=list)
     tool_uses: dict[str, ToolUse] = field(default_factory=dict)
     tool_results: dict[str, ToolResult] = field(default_factory=dict)
+    compaction_turns: list[int] = field(default_factory=list)
 
     @property
     def assistant_turns(self) -> list[Event]:
@@ -136,7 +163,9 @@ def _result_text(content: Any) -> str:
 
 
 def _iter_jsonl(path: Path) -> Iterator[dict[str, Any]]:
-    with path.open("r", encoding="utf-8") as fh:
+    # utf-8-sig: a leading BOM (Windows-edited exports) must not make the
+    # first line's json.loads fail and silently drop the first message.
+    with path.open("r", encoding="utf-8-sig") as fh:
         for lineno, raw in enumerate(fh, start=1):
             line = raw.strip()
             if not line:
@@ -155,10 +184,15 @@ def parse_session(path: str | Path) -> Session:
     path = Path(path)
     session = Session(source=str(path))
     for index, obj in enumerate(_iter_jsonl(path)):
+        obj_type = str(obj.get("type", "")).lower()
         message = obj.get("message")
         if not isinstance(message, dict):
+            # Real Claude Code compaction markers are standalone summary lines
+            # with no message dict; record the boundary instead of dropping it.
+            if obj_type == "summary":
+                session.compaction_turns.append(index)
             continue
-        role = str(message.get("role") or obj.get("type") or "").lower()
+        role = str(message.get("role") or obj_type or "").lower()
         if role not in {"user", "assistant", "system"}:
             continue
         blocks = _flatten_content(message.get("content"))
@@ -169,8 +203,10 @@ def parse_session(path: str | Path) -> Session:
             timestamp=str(obj.get("timestamp", "")),
             uuid=str(obj.get("uuid", "")),
             model=str(message.get("model", "")),
-            is_compaction=str(obj.get("type", "")).lower() == "summary"
-            or "summary" in str(obj.get("subtype", "")).lower(),
+            is_compaction=obj_type == "summary"
+            or "summary" in str(obj.get("subtype", "")).lower()
+            or bool(obj.get("isCompactSummary"))
+            or bool(message.get("isCompactSummary")),
         )
         session.events.append(event)
 
