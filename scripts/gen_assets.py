@@ -264,7 +264,7 @@ def demo(theme, dark):
     code = t["code"]
     parts.append(f'<rect x="20" y="20" width="{w-40}" height="{h-40}" rx="12" fill="{code}" stroke="{line}"/>')
     parts.append(
-        f'<text x="40" y="52" font-size="14" font-weight="700" fill="{primary}">blastevict v0.1.0</text>'
+        f'<text x="40" y="52" font-size="14" font-weight="700" fill="{primary}">blastevict v0.2.0</text>'
         f'<text x="40" y="72" font-size="11" fill="{muted}">examples/sample_session.jsonl · 12 events · 6 tool outputs</text>'
     )
     # table header

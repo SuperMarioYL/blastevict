@@ -11,8 +11,9 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 
+from . import __version__
 from .ingest import Session
-from .replay import EvictionVerdict, ReplayConfig, VERDICTS
+from .replay import VERDICTS, EvictionVerdict, ReplayConfig
 from .trace import ToolOutputFootprint, rank_by_footprint
 
 VERDICT_STYLE = {
@@ -43,7 +44,7 @@ class Report:
 
     def to_dict(self) -> dict:
         return {
-            "version": "0.1.0",
+            "version": __version__,
             "source": self.source,
             "event_count": self.event_count,
             "tool_output_count": self.tool_output_count,
@@ -124,7 +125,7 @@ def render(report: Report, *, console=None) -> None:
 
     console.print(
         Panel.fit(
-            f"[bold]blastevict[/bold] v0.1.0\n"
+            f"[bold]blastevict[/bold] v{__version__}\n"
             f"[dim]{report.source}[/dim]\n"
             f"{report.event_count} events · {report.tool_output_count} persisted tool outputs",
             border_style="green",
