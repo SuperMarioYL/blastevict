@@ -24,10 +24,10 @@
     {
       "title": { "zh": "跨轮传播追踪", "en": "Cross-turn propagation tracing" },
       "body": {
-        "zh": "不只看调用时花多少 token——追踪每条工具输出在后续每一轮里还留在上下文里、累计吃了多少。一条便宜的 grep 如果被引用五轮，比一条贵的只留一轮更贵。",
-        "en": "Not just call-time cost—traces how each tool output persisted across subsequent turns and its cumulative token footprint. A cheap grep referenced for 5 turns is more expensive than a costly call that vanishes in 1."
+        "zh": "不只看调用时花多少 token——追踪每条工具输出在后续每一轮里还留在上下文里、累计吃了多少。压缩边界截断传播，CJK 密集输出按约 1 token/字计。一条便宜的 grep 如果被引用五轮，比一条贵的只留一轮更贵。",
+        "en": "Not just call-time cost—traces how each tool output persisted across subsequent turns and its cumulative token footprint. Compaction boundaries truncate propagation, and CJK-heavy output counts at ~1 token per character. A cheap grep referenced for 5 turns is more expensive than a costly call that vanishes in 1."
       },
-      "chips": ["› per-turn token footprint", "› propagation depth tracking"]
+      "chips": ["› per-turn token footprint", "› propagation depth tracking", "› compaction-aware"]
     },
     {
       "title": { "zh": "回放证明安全", "en": "Replay-proven safety" },
@@ -35,7 +35,7 @@
         "zh": "对足迹最大的候选，在 temperature=0 下取 N=3 次消融回放（删掉那条输出重跑 agent 下一决策），比较动作分布。分布一致 → SAFE；有差异 → KEEP；方差大 → UNCERTAIN。",
         "en": "For the top-footprint candidates, re-runs the agent's next decision without that output (temperature=0, N=3 samples) and compares the action distribution to the original. Same → SAFE; diverges → KEEP; high variance → UNCERTAIN."
       },
-      "chips": ["› temp=0 ablation replay", "› variance-gated verdicts"]
+      "chips": ["› temp=0 ablation replay", "› variance-gated verdicts", "› per-candidate fault isolation"]
     },
     {
       "title": { "zh": "观测到控制的新原语", "en": "Observability-to-control primitive" },
