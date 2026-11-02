@@ -83,6 +83,7 @@ def build_report(
     verdicts: dict[str, EvictionVerdict] | None = None,
     replay_ran: bool = False,
     config: ReplayConfig | None = None,
+    replay_skip_reason: str = "",
 ) -> Report:
     verdicts = verdicts or {}
     ranked = rank_by_footprint(footprints)
@@ -97,14 +98,20 @@ def build_report(
         rows=rows,
         replay_ran=replay_ran,
         config=config,
-        determinism_note=_determinism_note(replay_ran, config),
+        determinism_note=_determinism_note(replay_ran, config, replay_skip_reason),
     )
 
 
-def _determinism_note(replay_ran: bool, cfg: ReplayConfig | None) -> str:
+def _determinism_note(
+    replay_ran: bool, cfg: ReplayConfig | None, skip_reason: str = ""
+) -> str:
     if not replay_ran or cfg is None:
+        # `skip_reason` is the caller's single source of truth for why replay
+        # did not run (--no-replay, a missing key, an unusable backend); the
+        # fallback only covers a direct build_report() call.
+        reason = skip_reason or "ANTHROPIC_API_KEY not set"
         return (
-            "replay not run (ANTHROPIC_API_KEY not set): footprints are exact; "
+            f"replay not run ({reason}): footprints are exact; "
             "verdicts are pending, not replay-proven."
         )
     return (

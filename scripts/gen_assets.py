@@ -18,6 +18,9 @@ ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "assets"
 PALETTE = json.loads((ASSETS / "palette.json").read_text())
 PID = PALETTE["id"]
+# The demo panel stamps the product version; read the shipped VERSION file so a
+# release bump cannot leave the generated banner behind.
+VERSION = (ROOT / "VERSION").read_text().strip()
 
 D = PALETTE["dark"]
 L = PALETTE["light"]
@@ -264,7 +267,7 @@ def demo(theme, dark):
     code = t["code"]
     parts.append(f'<rect x="20" y="20" width="{w-40}" height="{h-40}" rx="12" fill="{code}" stroke="{line}"/>')
     parts.append(
-        f'<text x="40" y="52" font-size="14" font-weight="700" fill="{primary}">blastevict v0.2.0</text>'
+        f'<text x="40" y="52" font-size="14" font-weight="700" fill="{primary}">blastevict v{VERSION}</text>'
         f'<text x="40" y="72" font-size="11" fill="{muted}">examples/sample_session.jsonl · 12 events · 6 tool outputs</text>'
     )
     # table header

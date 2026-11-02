@@ -1,7 +1,10 @@
 """CLI contract tests: --version, --n-samples guard, --model wiring."""
 
 import json
+import os
+from pathlib import Path
 
+import pytest
 from typer.testing import CliRunner
 
 import blastevict.cli as cli_module
@@ -67,3 +70,106 @@ def test_analyze_json_smoke_replay_off():
     assert payload["version"] == __version__
     assert payload["replay_ran"] is False
     assert all(row["verdict"]["verdict"] == "pending" for row in payload["rows"])
+
+
+# ------------------------------------------------- unreadable session contract
+
+
+def test_undecodable_session_reports_cleanly(tmp_path):
+    """A binary/gzipped export must not print a traceback.
+
+    v0.2.0 regression: parse_session() was called unguarded, so invalid UTF-8
+    escaped as a UnicodeDecodeError traceback with exit code 1 instead of the
+    clean exit 2 the not-a-file branch already promised.
+    """
+    bad = tmp_path / "session.jsonl"
+    bad.write_bytes(b"\xff\xfe\x00garbage")
+    result = runner.invoke(app, ["analyze", str(bad), "--no-replay"])
+    assert result.exit_code == 2, result.output
+    assert "Cannot read session" in result.output
+    assert "Traceback" not in result.output
+
+
+def test_permission_denied_session_reports_cleanly(tmp_path):
+    """Same contract for an unreadable file (PermissionError)."""
+    if os.geteuid() == 0:
+        pytest.skip("root ignores file permission bits")
+    path = tmp_path / "session.jsonl"
+    path.write_text('{"type":"user","message":{"role":"user","content":"hi"}}\n')
+    path.chmod(0)
+    try:
+        result = runner.invoke(app, ["analyze", str(path), "--no-replay"])
+    finally:
+        path.chmod(0o600)
+    assert result.exit_code == 2, result.output
+    assert "Cannot read session" in result.output
+    assert "Traceback" not in result.output
+
+
+# ------------------------------------------------------- replay skip reason
+
+
+def test_no_replay_reason_is_not_blamed_on_missing_key():
+    """The report must name --no-replay, not a missing key, when the flag caused it.
+
+    v0.2.0 regression: report._determinism_note hardcoded "ANTHROPIC_API_KEY
+    not set" for every non-replayed report, contradicting the per-row pending
+    note in the same payload — and it did so even with the key exported.
+    """
+    result = runner.invoke(
+        app,
+        ["analyze", "examples/sample_session.jsonl", "--no-replay", "--json"],
+        env={"ANTHROPIC_API_KEY": "test-key"},
+    )
+    assert result.exit_code == 0, result.output
+    payload = json.loads(result.output)
+    assert "--no-replay" in payload["determinism_note"]
+    assert "ANTHROPIC_API_KEY" not in payload["determinism_note"]
+    assert (
+        payload["rows"][0]["verdict"]["determinism_note"]
+        == "replay skipped (--no-replay)"
+    )
+
+
+def test_backend_init_failure_reports_its_own_reason(monkeypatch):
+    """An unusable backend must not be reported as a missing key either."""
+
+    class BrokenBackend:
+        def __init__(self):
+            raise RuntimeError("anthropic not installed")
+
+    monkeypatch.setattr(cli_module, "AnthropicBackend", BrokenBackend)
+    result = runner.invoke(
+        app,
+        ["analyze", "examples/sample_session.jsonl", "--json"],
+        env={"ANTHROPIC_API_KEY": "test-key"},
+    )
+    assert result.exit_code == 0, result.output
+    # The diagnostic goes to stderr; stdout must stay valid JSON.
+    assert "Replay unavailable" in result.stderr
+    payload = json.loads(result.stdout)
+    assert "replay backend unavailable" in payload["determinism_note"]
+    assert "anthropic not installed" in payload["determinism_note"]
+    assert "replay backend unavailable" in payload["rows"][0]["verdict"]["determinism_note"]
+
+
+# ------------------------------------------------------ documented artifact
+
+
+def test_demo_results_artifact_matches_cli_json():
+    """docs/demo-results.json must carry the real --json payload.
+
+    The README (both locales) tells readers the machine-readable output mirrors
+    this file; v0.2.0's copy had a different row shape, which is a documented
+    shape the code never emitted.
+    """
+    result = runner.invoke(
+        app,
+        ["analyze", "examples/sample_session.jsonl", "--json"],
+        env={"ANTHROPIC_API_KEY": ""},
+    )
+    assert result.exit_code == 0, result.output
+    payload = json.loads(result.output)
+    artifact = json.loads(Path("docs/demo-results.json").read_text())
+    assert artifact["report"] == payload
+    assert artifact["version"] == payload["version"]

@@ -6,8 +6,13 @@ UNCERTAIN verdict and never a false SAFE-TO-EVICT. These tests exercise the
 rule with a deterministic fake backend so no API key is required.
 """
 
+import inspect
+
+import pytest
+
 from blastevict.ingest import Event, Session, ToolResult, ToolUse
 from blastevict.replay import (
+    AnthropicBackend,
     ReplayConfig,
     _ablation_messages,
     jaccard,
@@ -292,3 +297,43 @@ def test_replay_top_candidates_isolates_backend_failure():
     # toolu_B was still replayed (3 samples) — the failure did not abort the run.
     assert verdicts["toolu_B"].replay_samples == 3
     assert verdicts["toolu_B"].verdict == "load-bearing"  # original turn was text-only
+
+
+# ----------------------------------------------- live SDK call compatibility
+
+
+def test_backend_request_matches_installed_sdk_signature():
+    """sample_actions must only send kwargs the installed SDK accepts.
+
+    v0.2.0 regression: the backend always passed temperature=0, but anthropic
+    1.x removed that parameter from Messages.create. Against a >=1.0 SDK every
+    replay sample raised TypeError, and because per-candidate failures are
+    isolated, the flagship verdict silently degraded to "uncertain" instead of
+    failing loudly. The dependency ceiling in pyproject.toml keeps the
+    installed SDK compatible; this test fails if that ever slips.
+    """
+    pytest.importorskip("anthropic")
+    from anthropic.resources.messages import Messages
+
+    accepted = set(inspect.signature(Messages.create).parameters)
+    sent: list[dict] = []
+
+    class FakeResponse:
+        content = []
+
+    class FakeMessages:
+        def create(self, **kwargs):
+            sent.append(kwargs)
+            return FakeResponse()
+
+    class FakeClient:
+        messages = FakeMessages()
+
+    backend = AnthropicBackend(client=FakeClient())
+    out = backend.sample_actions([{"role": "user", "content": "go"}], "m", 2, 16)
+
+    assert out == [set(), set()]  # no tool_use blocks in the response
+    assert len(sent) == 2
+    unknown = set(sent[0]) - accepted
+    assert not unknown, f"installed SDK rejects these kwargs: {sorted(unknown)}"
+    assert sent[0]["temperature"] == 0

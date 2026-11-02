@@ -1,7 +1,7 @@
 [English](./README.md) | **简体中文**
 
 <p align="center">
-  <a href="https://github.com/SuperMarioYL/blastevict"><img src="https://img.shields.io/badge/blastevict-v0.2.0-a5e656?style=flat-square&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIiPjxwYXRoIGQ9Ik0xMiAydjIwTTIgMTJoMjAiLz48L3N2Zz4=" alt="version"></a>
+  <a href="https://github.com/SuperMarioYL/blastevict"><img src="https://img.shields.io/badge/blastevict-v0.3.0-a5e656?style=flat-square&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIiPjxwYXRoIGQ9Ik0xMiAydjIwTTIgMTJoMjAiLz48L3N2Zz4=" alt="version"></a>
   <img src="https://img.shields.io/badge/python-3.12-3776AB?style=flat-square&logo=python&logoColor=white" alt="python">
   <img src="https://img.shields.io/badge/license-MIT-3da639?style=flat-square" alt="license">
   <img src="https://img.shields.io/github/actions/workflow/status/SuperMarioYL/blastevict/ci.yml?style=flat-square&label=ci" alt="ci">
@@ -131,7 +131,7 @@ blastevict analyze examples/sample_session.jsonl
 ```text
 $ blastevict analyze examples/sample_session.jsonl
 
- ─ blastevict v0.2.0 ─
+ ─ blastevict v0.3.0 ─
  examples/sample_session.jsonl
  12 events · 6 persisted tool outputs
 
@@ -166,6 +166,7 @@ blastevict analyze SESSION.jsonl [OPTIONS]
   --n-samples INTEGER          每候选回放采样数(temp=0)。        [默认: 3]
   --no-replay                  跳过回放;仅输出足迹报告。
   --json                       输出机器可读 JSON。
+  --model TEXT                 回放模型覆盖(默认从会话推断)。
   --help                       显示此帮助并退出。
 ```
 

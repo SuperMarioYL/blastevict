@@ -107,7 +107,15 @@ def analyze(
         err.print(f"[red]Not a file:[/red] {session_path}")
         raise typer.Exit(code=2)
 
-    session = parse_session(session_path)
+    try:
+        session = parse_session(session_path)
+    except (OSError, UnicodeDecodeError) as exc:
+        # The path exists but cannot be read as a UTF-8 session (a binary or
+        # gzipped export, a permission problem): same clean contract as the
+        # not-a-file branch above, never a traceback.
+        err.print(f"[red]Cannot read session:[/red] {session_path} ({exc})")
+        raise typer.Exit(code=2)
+
     footprints = build_footprints(session)
     if not footprints:
         err.print("[yellow]No persisted tool outputs found in this session.[/yellow]")
@@ -115,6 +123,11 @@ def analyze(
 
     cfg = ReplayConfig(n_samples=n_samples, top_k=top_k, model=model)
     can_replay = (not no_replay) and bool(os.environ.get("ANTHROPIC_API_KEY"))
+    # The one reason replay is not running. The report footer and every
+    # pending row are both derived from it so they can never disagree.
+    skip_reason = ""
+    if not can_replay:
+        skip_reason = "--no-replay" if no_replay else "ANTHROPIC_API_KEY not set"
 
     ranked = rank_by_footprint(footprints)
     backend = None
@@ -125,6 +138,9 @@ def analyze(
         except Exception as exc:  # noqa: BLE001 — any init failure degrades to no-replay
             err.print(f"[yellow]Replay unavailable:[/yellow] {exc}")
             can_replay = False
+            skip_reason = (
+                f"replay backend unavailable: {type(exc).__name__}: {exc}"
+            )
 
     if can_replay:
         assert backend is not None
@@ -132,14 +148,11 @@ def analyze(
             session, ranked, top_k, backend, cfg, n_samples
         )
     else:
-        reason = (
-            "replay skipped (--no-replay)"
-            if no_replay
-            else "replay skipped (ANTHROPIC_API_KEY not set)"
-        )
         verdicts = {}
         for fp in footprints:
-            verdicts[fp.tool_call_id] = pending_verdict(fp, reason)
+            verdicts[fp.tool_call_id] = pending_verdict(
+                fp, f"replay skipped ({skip_reason})"
+            )
 
     report = build_report(
         session,
@@ -147,6 +160,7 @@ def analyze(
         verdicts=verdicts,
         replay_ran=can_replay,
         config=cfg,
+        replay_skip_reason=skip_reason,
     )
 
     if json_output:

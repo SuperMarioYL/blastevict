@@ -1,13 +1,15 @@
 [project]
 name = "blastevict"
-version = "0.2.0"
+version = "0.3.0"
 description = "Blast-radius-proven eviction for coding-agent context."
 readme = "README.md"
 license = { text = "MIT" }
 authors = [{ name = "SuperMarioYL" }]
 requires-python = ">=3.12"
 dependencies = [
-    "anthropic>=0.40.0",
+    # <1.0: the 1.x SDK dropped the messages.create `temperature` parameter
+    # that the temp=0 replay mechanism is built on (replay.py sample_actions).
+    "anthropic>=0.40.0,<1.0",
     "typer>=0.12.0",
     "rich>=13.7.0",
     "pydantic>=2.7.0",

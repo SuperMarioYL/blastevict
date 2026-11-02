@@ -1,6 +1,6 @@
 {
   "product": "blastevict",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "recorded_at": "2026-09-08",
   "input": {
     "file": "examples/sample_session.jsonl",
@@ -15,10 +15,11 @@
   "limitations": [
     "Token counts use a deterministic heuristic estimate (~4 chars/token; ~1 token per CJK char), not a frontier tokenizer.",
     "Replay was not run (no ANTHROPIC_API_KEY). Verdicts are pending, not replay-proven. Set ANTHROPIC_API_KEY to replay-prove the top-K candidates.",
-    "v0.2 supports Claude Code session JSONL only; Cursor/Aider adapters are post-v0.1.",
+    "v0.3 supports Claude Code session JSONL only; Cursor/Aider adapters are post-v0.1.",
     "Read-only post-mortem analysis; does not auto-apply evictions to a running session."
   ],
   "report": {
+    "version": "0.3.0",
     "source": "examples/sample_session.jsonl",
     "event_count": 12,
     "tool_output_count": 6,
@@ -31,14 +32,245 @@
       "variance_threshold": 0.15
     },
     "determinism_note": "replay not run (ANTHROPIC_API_KEY not set): footprints are exact; verdicts are pending, not replay-proven.",
-    "cumulative_footprint": 1511,
     "rows": [
-      { "rank": 1, "tool": "Bash", "origin_turn": 6, "propagation_depth": 3, "per_turn_tokens": 224, "token_footprint": 672, "verdict": "pending" },
-      { "rank": 2, "tool": "Read", "origin_turn": 4, "propagation_depth": 4, "per_turn_tokens": 89, "token_footprint": 356, "verdict": "pending" },
-      { "rank": 3, "tool": "Read", "origin_turn": 2, "propagation_depth": 5, "per_turn_tokens": 49, "token_footprint": 245, "verdict": "pending" },
-      { "rank": 4, "tool": "Grep", "origin_turn": 2, "propagation_depth": 5, "per_turn_tokens": 33, "token_footprint": 165, "verdict": "pending" },
-      { "rank": 5, "tool": "Bash", "origin_turn": 10, "propagation_depth": 1, "per_turn_tokens": 39, "token_footprint": 39, "verdict": "pending" },
-      { "rank": 6, "tool": "Edit", "origin_turn": 8, "propagation_depth": 2, "per_turn_tokens": 17, "token_footprint": 34, "verdict": "pending" }
+      {
+        "rank": 1,
+        "footprint": {
+          "tool_call_id": "toolu_4",
+          "tool_name": "Bash",
+          "origin_turn": 6,
+          "propagated_turns": [
+            7,
+            9,
+            11
+          ],
+          "token_footprint": 672,
+          "per_turn_tokens": 224,
+          "propagation_depth": 3
+        },
+        "verdict": {
+          "tool_call_id": "toolu_4",
+          "tool_name": "Bash",
+          "footprint": {
+            "tool_call_id": "toolu_4",
+            "tool_name": "Bash",
+            "origin_turn": 6,
+            "propagated_turns": [
+              7,
+              9,
+              11
+            ],
+            "token_footprint": 672,
+            "per_turn_tokens": 224,
+            "propagation_depth": 3
+          },
+          "replay_samples": 0,
+          "action_overlap": 0.0,
+          "cross_sample_std": 0.0,
+          "verdict": "pending",
+          "determinism_note": "replay skipped (ANTHROPIC_API_KEY not set)",
+          "replayed": false
+        }
+      },
+      {
+        "rank": 2,
+        "footprint": {
+          "tool_call_id": "toolu_3",
+          "tool_name": "Read",
+          "origin_turn": 4,
+          "propagated_turns": [
+            5,
+            7,
+            9,
+            11
+          ],
+          "token_footprint": 356,
+          "per_turn_tokens": 89,
+          "propagation_depth": 4
+        },
+        "verdict": {
+          "tool_call_id": "toolu_3",
+          "tool_name": "Read",
+          "footprint": {
+            "tool_call_id": "toolu_3",
+            "tool_name": "Read",
+            "origin_turn": 4,
+            "propagated_turns": [
+              5,
+              7,
+              9,
+              11
+            ],
+            "token_footprint": 356,
+            "per_turn_tokens": 89,
+            "propagation_depth": 4
+          },
+          "replay_samples": 0,
+          "action_overlap": 0.0,
+          "cross_sample_std": 0.0,
+          "verdict": "pending",
+          "determinism_note": "replay skipped (ANTHROPIC_API_KEY not set)",
+          "replayed": false
+        }
+      },
+      {
+        "rank": 3,
+        "footprint": {
+          "tool_call_id": "toolu_1",
+          "tool_name": "Read",
+          "origin_turn": 2,
+          "propagated_turns": [
+            3,
+            5,
+            7,
+            9,
+            11
+          ],
+          "token_footprint": 245,
+          "per_turn_tokens": 49,
+          "propagation_depth": 5
+        },
+        "verdict": {
+          "tool_call_id": "toolu_1",
+          "tool_name": "Read",
+          "footprint": {
+            "tool_call_id": "toolu_1",
+            "tool_name": "Read",
+            "origin_turn": 2,
+            "propagated_turns": [
+              3,
+              5,
+              7,
+              9,
+              11
+            ],
+            "token_footprint": 245,
+            "per_turn_tokens": 49,
+            "propagation_depth": 5
+          },
+          "replay_samples": 0,
+          "action_overlap": 0.0,
+          "cross_sample_std": 0.0,
+          "verdict": "pending",
+          "determinism_note": "replay skipped (ANTHROPIC_API_KEY not set)",
+          "replayed": false
+        }
+      },
+      {
+        "rank": 4,
+        "footprint": {
+          "tool_call_id": "toolu_2",
+          "tool_name": "Grep",
+          "origin_turn": 2,
+          "propagated_turns": [
+            3,
+            5,
+            7,
+            9,
+            11
+          ],
+          "token_footprint": 165,
+          "per_turn_tokens": 33,
+          "propagation_depth": 5
+        },
+        "verdict": {
+          "tool_call_id": "toolu_2",
+          "tool_name": "Grep",
+          "footprint": {
+            "tool_call_id": "toolu_2",
+            "tool_name": "Grep",
+            "origin_turn": 2,
+            "propagated_turns": [
+              3,
+              5,
+              7,
+              9,
+              11
+            ],
+            "token_footprint": 165,
+            "per_turn_tokens": 33,
+            "propagation_depth": 5
+          },
+          "replay_samples": 0,
+          "action_overlap": 0.0,
+          "cross_sample_std": 0.0,
+          "verdict": "pending",
+          "determinism_note": "replay skipped (ANTHROPIC_API_KEY not set)",
+          "replayed": false
+        }
+      },
+      {
+        "rank": 5,
+        "footprint": {
+          "tool_call_id": "toolu_6",
+          "tool_name": "Bash",
+          "origin_turn": 10,
+          "propagated_turns": [
+            11
+          ],
+          "token_footprint": 39,
+          "per_turn_tokens": 39,
+          "propagation_depth": 1
+        },
+        "verdict": {
+          "tool_call_id": "toolu_6",
+          "tool_name": "Bash",
+          "footprint": {
+            "tool_call_id": "toolu_6",
+            "tool_name": "Bash",
+            "origin_turn": 10,
+            "propagated_turns": [
+              11
+            ],
+            "token_footprint": 39,
+            "per_turn_tokens": 39,
+            "propagation_depth": 1
+          },
+          "replay_samples": 0,
+          "action_overlap": 0.0,
+          "cross_sample_std": 0.0,
+          "verdict": "pending",
+          "determinism_note": "replay skipped (ANTHROPIC_API_KEY not set)",
+          "replayed": false
+        }
+      },
+      {
+        "rank": 6,
+        "footprint": {
+          "tool_call_id": "toolu_5",
+          "tool_name": "Edit",
+          "origin_turn": 8,
+          "propagated_turns": [
+            9,
+            11
+          ],
+          "token_footprint": 34,
+          "per_turn_tokens": 17,
+          "propagation_depth": 2
+        },
+        "verdict": {
+          "tool_call_id": "toolu_5",
+          "tool_name": "Edit",
+          "footprint": {
+            "tool_call_id": "toolu_5",
+            "tool_name": "Edit",
+            "origin_turn": 8,
+            "propagated_turns": [
+              9,
+              11
+            ],
+            "token_footprint": 34,
+            "per_turn_tokens": 17,
+            "propagation_depth": 2
+          },
+          "replay_samples": 0,
+          "action_overlap": 0.0,
+          "cross_sample_std": 0.0,
+          "verdict": "pending",
+          "determinism_note": "replay skipped (ANTHROPIC_API_KEY not set)",
+          "replayed": false
+        }
+      }
     ]
   }
 }
