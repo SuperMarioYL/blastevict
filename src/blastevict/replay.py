@@ -16,8 +16,10 @@ candidate's call and its output are ablated as a unit (leave-one-out replay).
 
 from __future__ import annotations
 
+import inspect
 import os
 import statistics
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -178,12 +180,24 @@ def _ablation_messages(
 def _decide(
     per_sample: list[float],
     cfg: ReplayConfig,
+    *,
+    original_had_actions: bool,
 ) -> tuple[float, float, str]:
-    """Apply the variance-gated verdict rule."""
+    """Apply the variance-gated verdict rule.
+
+    A definitive verdict needs both a measured sample set and a comparison that
+    can discriminate. Fewer than two samples leaves the variance gate inactive,
+    and when the original decision issued no tool call an empty sample agrees
+    with an empty original trivially; neither is evidence of safety.
+    """
 
     action_overlap = statistics.fmean(per_sample) if per_sample else 0.0
     std = statistics.pstdev(per_sample) if len(per_sample) > 1 else 0.0
-    if std > cfg.variance_threshold:
+    if (
+        len(per_sample) < 2
+        or std > cfg.variance_threshold
+        or (not original_had_actions and all(v == 1.0 for v in per_sample))
+    ):
         verdict = "uncertain"
     elif action_overlap >= cfg.safe_threshold:
         verdict = "safe-to-evict"
@@ -240,12 +254,20 @@ def replay_candidate(
         messages, model, cfg.n_samples, cfg.max_output_tokens
     )
     per_sample = [jaccard(original, s) for s in samples]
-    overlap, std, verdict = _decide(per_sample, cfg)
+    overlap, std, verdict = _decide(
+        per_sample, cfg, original_had_actions=bool(original)
+    )
     note = f"{note_base}; variance gate>{cfg.variance_threshold} (std>{cfg.variance_threshold} => uncertain)"
     if len(samples) < 2:
-        # With a single sample pstdev is always 0.0, so the variance gate is
-        # inactive; a definitive verdict on one sample would be false confidence.
+        # With fewer than two samples pstdev is always 0.0, so the variance gate
+        # is inactive; a definitive verdict on one (or zero) samples would be
+        # false confidence, so _decide forces uncertain.
         note += "; <2 samples returned: variance gate inactive, treat as provisional"
+    if per_sample and not original and all(v == 1.0 for v in per_sample):
+        note += (
+            "; original decision issued no tool call, so empty-vs-empty "
+            "agreement is vacuous"
+        )
     return EvictionVerdict(
         tool_call_id=footprint.tool_call_id,
         tool_name=footprint.tool_name,
@@ -266,25 +288,71 @@ def _infer_model(session: Session) -> str:
     return "claude-3-5-sonnet-20241022"
 
 
+def _sdk_supports_temperature() -> bool:
+    """True when the installed SDK declares ``messages.create(temperature=...)``."""
+
+    try:
+        from anthropic.resources.messages import Messages  # type: ignore
+
+        return "temperature" in inspect.signature(Messages.create).parameters
+    except (ImportError, TypeError, ValueError):
+        return False
+
+
+def _tool_definitions(tool_names: Iterable[str] | None) -> list[dict[str, Any]]:
+    """Minimal tool declarations so a replay can elicit ``tool_use`` actions.
+
+    A transcript records which tools the agent called, not their input schemas,
+    and the verdict compares tool NAMES, so a permissive object schema is enough
+    for the model to emit a ``tool_use`` block with that name.
+    """
+
+    names = sorted({name for name in (tool_names or ()) if name})
+    return [
+        {
+            "name": name,
+            "description": f"Tool {name} observed in the original session.",
+            "input_schema": {"type": "object"},
+        }
+        for name in names
+    ]
+
+
 class AnthropicBackend:
     """Live replay backend that calls the Anthropic messages API."""
 
     is_live = True
 
-    def __init__(self, api_key: str | None = None, client: Any = None) -> None:
+    def __init__(
+        self,
+        api_key: str | None = None,
+        client: Any = None,
+        tool_names: Iterable[str] | None = None,
+    ) -> None:
         # Lazy import so the package imports without anthropic installed.
         if client is not None:
             self._client = client
-            return
-        if api_key is None:
-            api_key = os.environ.get("ANTHROPIC_API_KEY", "")
-        if not api_key:
-            raise RuntimeError(
-                "ANTHROPIC_API_KEY is required for replay; set it or run without --replay"
-            )
-        import anthropic  # type: ignore
+        else:
+            if api_key is None:
+                api_key = os.environ.get("ANTHROPIC_API_KEY", "")
+            if not api_key:
+                raise RuntimeError(
+                    "ANTHROPIC_API_KEY is required for replay; set it or run without --replay"
+                )
+            import anthropic  # type: ignore
 
-        self._client = anthropic.Anthropic(api_key=api_key)
+            self._client = anthropic.Anthropic(api_key=api_key)
+        if not _sdk_supports_temperature():
+            # temp=0 is the stated determinism mechanism. An SDK that does not
+            # declare the parameter cannot prove it, so fail closed instead of
+            # sending a kwarg it rejects or sampling at the provider default
+            # while the report still claims temp=0.
+            raise RuntimeError(
+                "installed anthropic SDK does not declare "
+                "messages.create(temperature=...); temperature=0 replay cannot be "
+                "proven — install anthropic>=0.40.0,<1.0"
+            )
+        self._tools = _tool_definitions(tool_names)
 
     def sample_actions(
         self,
@@ -295,12 +363,17 @@ class AnthropicBackend:
     ) -> list[set[str]]:
         out: list[set[str]] = []
         for _ in range(n):
-            resp = self._client.messages.create(
-                model=model,
-                messages=messages,
-                max_tokens=max_output_tokens,
-                temperature=0,
-            )
+            request: dict[str, Any] = {
+                "model": model,
+                "messages": messages,
+                "max_tokens": max_output_tokens,
+                "temperature": 0,
+            }
+            if self._tools:
+                # Without tools in the request the API cannot emit tool_use
+                # blocks, so every sample would be an empty action set.
+                request["tools"] = self._tools
+            resp = self._client.messages.create(**request)
             out.append(_extract_tool_names(resp))
         return out
 

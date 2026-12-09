@@ -116,6 +116,13 @@ def analyze(
         err.print(f"[red]Cannot read session:[/red] {session_path} ({exc})")
         raise typer.Exit(code=2)
 
+    if not session.events:
+        # ingest tolerates a few corrupt lines inside a real transcript, but a
+        # file with no message-bearing line is not a session at all. Reporting
+        # it as a successful zero-output analysis would be a false pass.
+        err.print(f"[red]No parseable session events:[/red] {session_path}")
+        raise typer.Exit(code=2)
+
     footprints = build_footprints(session)
     if not footprints:
         err.print("[yellow]No persisted tool outputs found in this session.[/yellow]")
@@ -133,8 +140,11 @@ def analyze(
     backend = None
 
     if can_replay:
+        tool_names = sorted(
+            {use.name for use in session.tool_uses.values() if use.name and use.name != "unknown"}
+        )
         try:
-            backend = AnthropicBackend()
+            backend = AnthropicBackend(tool_names=tool_names)
         except Exception as exc:  # noqa: BLE001 — any init failure degrades to no-replay
             err.print(f"[yellow]Replay unavailable:[/yellow] {exc}")
             can_replay = False

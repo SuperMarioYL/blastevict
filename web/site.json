@@ -3,7 +3,7 @@
   "name": "blastevict",
   "github": "https://github.com/SuperMarioYL/blastevict",
   "host": "blastevict.lei6393.com",
-  "meta": { "content_version": "v0.3.0" },
+  "meta": { "content_version": "v0.4.0" },
   "lang": { "primary": "en", "toggle": true },
   "accent": ["#a5e656"],
   "hero": {

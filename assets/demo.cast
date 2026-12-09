@@ -1,7 +1,7 @@
 {"version": 2, "width": 104, "height": 30, "timestamp": 1773532800, "env": {"SHELL": "/bin/zsh", "TERM": "xterm-256color"}}
 [0.0, "o", "$ blastevict analyze examples/sample_session.jsonl\n"]
 [0.18, "o", "\u256d\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256e\n"]
-[0.36, "o", "\u2502 blastevict v0.3.0                    \u2502\n"]
+[0.36, "o", "\u2502 blastevict v0.4.0                    \u2502\n"]
 [0.54, "o", "\u2502 examples/sample_session.jsonl        \u2502\n"]
 [0.72, "o", "\u2502 12 events \u00b7 6 persisted tool outputs \u2502\n"]
 [0.9, "o", "\u2570\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256f\n"]

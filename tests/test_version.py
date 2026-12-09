@@ -42,6 +42,14 @@ def test_site_content_version_is_current():
     assert meta["content_version"] == f"v{blastevict.__version__}"
 
 
+def test_changelog_head_matches_package_version():
+    """The release history is a user-facing surface; its head must not drift."""
+    text = (ROOT / "CHANGELOG.md").read_text()
+    match = re.search(r"^## \[v?(\d+\.\d+\.\d+)\]", text, re.MULTILINE)
+    assert match, "CHANGELOG.md: no version heading"
+    assert match.group(1) == blastevict.__version__, "CHANGELOG.md: stale head entry"
+
+
 def test_demo_artifacts_carry_the_version():
     demo = json.loads((ROOT / "docs" / "demo-results.json").read_text())
     assert demo["version"] == blastevict.__version__

@@ -44,8 +44,9 @@ def test_model_override_reaches_replay_backend(monkeypatch):
     class RecordingBackend:
         is_live = True
 
-        def __init__(self):
+        def __init__(self, **kwargs):
             recorded["constructed"] = True
+            recorded["tool_names"] = kwargs.get("tool_names")
 
         def sample_actions(self, messages, model, n, max_output_tokens):
             recorded["model"] = model
@@ -59,6 +60,29 @@ def test_model_override_reaches_replay_backend(monkeypatch):
     )
     assert result.exit_code == 0, result.output
     assert recorded.get("model") == "claude-sonnet-test"
+
+
+def test_cli_passes_session_tool_names_to_backend(monkeypatch):
+    """The live request must declare the tools the session actually used."""
+    recorded = {}
+
+    class RecordingBackend:
+        is_live = True
+
+        def __init__(self, **kwargs):
+            recorded.update(kwargs)
+
+        def sample_actions(self, messages, model, n, max_output_tokens):
+            return [{"Grep"}] * n
+
+    monkeypatch.setattr(cli_module, "AnthropicBackend", RecordingBackend)
+    result = runner.invoke(
+        app,
+        ["analyze", "examples/sample_session.jsonl", "--json"],
+        env={"ANTHROPIC_API_KEY": "test-key"},
+    )
+    assert result.exit_code == 0, result.output
+    assert set(recorded["tool_names"]) == {"Read", "Grep", "Bash", "Edit"}
 
 
 def test_analyze_json_smoke_replay_off():
@@ -106,6 +130,32 @@ def test_permission_denied_session_reports_cleanly(tmp_path):
     assert "Traceback" not in result.output
 
 
+def test_unparseable_session_is_rejected(tmp_path):
+    """A file with no message-bearing line is not a session, not a clean zero-row pass.
+
+    v0.3.0 regression: ingest tolerates corrupt lines, so a fully unparseable
+    file produced an empty Session and the CLI printed "No persisted tool
+    outputs found" with exit 0 — a false pass on a file it never parsed.
+    """
+    path = tmp_path / "garbage.jsonl"
+    path.write_text('this is not json\n{"x": 1}\nalso not json\n')
+    result = runner.invoke(app, ["analyze", str(path), "--no-replay"])
+    assert result.exit_code == 2, result.output
+    assert "No parseable session events" in result.output
+    assert "Traceback" not in result.output
+
+
+def test_session_without_tool_outputs_still_exits_zero(tmp_path):
+    """A real chat-only session is a valid analysis with nothing to evict."""
+    path = tmp_path / "chat.jsonl"
+    path.write_text(
+        json.dumps({"type": "user", "message": {"role": "user", "content": "hi"}}) + "\n"
+    )
+    result = runner.invoke(app, ["analyze", str(path), "--no-replay"])
+    assert result.exit_code == 0, result.output
+    assert "No persisted tool outputs" in result.output
+
+
 # ------------------------------------------------------- replay skip reason
 
 
@@ -135,7 +185,7 @@ def test_backend_init_failure_reports_its_own_reason(monkeypatch):
     """An unusable backend must not be reported as a missing key either."""
 
     class BrokenBackend:
-        def __init__(self):
+        def __init__(self, **kwargs):
             raise RuntimeError("anthropic not installed")
 
     monkeypatch.setattr(cli_module, "AnthropicBackend", BrokenBackend)
