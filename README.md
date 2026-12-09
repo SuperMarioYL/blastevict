@@ -62,8 +62,9 @@ A single Python process, four stages:
 2. **Trace** — builds the *blast-radius footprint* for every persisted tool output: how many
    subsequent turns it propagated across and its cumulative token cost while it sat there.
 3. **Replay** — for the top-footprint candidates, re-runs the agent's next decision *without* that
-   output in context (`temperature=0`, `N=3` samples) and compares the action distribution to the
-   original. A compaction event truncates the visible tail — outputs before it stop propagating.
+   output in context (`temperature=0`, `N=3` samples, with the session's tools declared) and
+   compares the action distribution to the original. A compaction event truncates the visible
+   tail — outputs before it stop propagating.
 4. **Report** — ranks every output by footprint and stamps a replay-proven verdict.
 
 <picture>
@@ -93,11 +94,13 @@ EvictionVerdict
 
 ### The determinism mechanism (stated, not asserted)
 
-Replay calls use `temperature=0` with `N=3` samples per candidate. Comparison is
-**action-distribution similarity** (does the agent still call the same tools / reach the same
-decision), not exact-token match — because even `temperature=0` has residual non-determinism on
-frontier models. **High cross-sample variance forces an `uncertain` verdict and never produces a
-false `safe-to-evict`.** This follows the leave-one-out replay-ablation precedent (fixed-seed
+Replay calls use `temperature=0` with `N=3` samples per candidate, and declare the tools the
+session actually used (without a `tools` declaration the messages API cannot return `tool_use`
+blocks). Comparison is **action-distribution similarity** (does the agent still call the same
+tools / reach the same decision), not exact-token match — because even `temperature=0` has residual
+non-determinism on frontier models. **High cross-sample variance, fewer than two measured samples,
+or an empty-vs-empty action comparison forces an `uncertain` verdict and never produces a false
+`safe-to-evict`.** This follows the leave-one-out replay-ablation precedent (fixed-seed
 action-distribution comparison).
 
 Eviction removes the `tool_use` + `tool_result` pair together: the messages API requires every
@@ -183,7 +186,7 @@ Verdict reference:
 |---|---|
 | `safe-to-evict` | Replay matched the original decision under ablation — removing the output did not change the next move. |
 | `load-bearing` | Replay diverged — removing the output changed the decision. Keep it. |
-| `uncertain` | Samples disagreed (high variance), or overlap sat between thresholds. Never a false safe-to-evict. |
+| `uncertain` | Samples disagreed (high variance), fewer than two samples were measured, the original decision took no tool action, or overlap sat between thresholds. Never a false safe-to-evict. |
 | `pending` | Replay not run (no API key or below top-K). Footprint is exact; verdict is not replay-proven. |
 
 Machine-readable output (`--json`) mirrors [`docs/demo-results.json`](./docs/demo-results.json).

@@ -32,8 +32,8 @@
     {
       "title": { "zh": "回放证明安全", "en": "Replay-proven safety" },
       "body": {
-        "zh": "对足迹最大的候选，在 temperature=0 下取 N=3 次消融回放（删掉那条输出重跑 agent 下一决策），比较动作分布。分布一致 → SAFE；有差异 → KEEP；方差大 → UNCERTAIN。",
-        "en": "For the top-footprint candidates, re-runs the agent's next decision without that output (temperature=0, N=3 samples) and compares the action distribution to the original. Same → SAFE; diverges → KEEP; high variance → UNCERTAIN."
+        "zh": "对足迹最大的候选，在 temperature=0 下取 N=3 次消融回放：请求声明会话用过的工具（否则模型无法发起工具调用），删掉那条输出重跑 agent 下一决策，比较动作分布。分布一致 → SAFE；有差异 → KEEP；方差大、有效样本不足或原始决策本就没有工具动作 → UNCERTAIN。",
+        "en": "For the top-footprint candidates, re-runs the agent's next decision without that output (temperature=0, N=3 samples), declaring the session's tools so the model can actually act, and compares the action distribution to the original. Same → SAFE; diverges → KEEP; high variance, too few measured samples, or an original decision with no tool action → UNCERTAIN."
       },
       "chips": ["› temp=0 ablation replay", "› variance-gated verdicts", "› per-candidate fault isolation"]
     },
